@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EduChatbot — educational assistant</title>
+  <style>
+    :root{
+      --bg1:#0f3560; --bg2:#1e4a86; --card: rgba(255,255,255,0.04);
+      --user:#67c7ff; --bot: rgba(255,255,255,0.12);
+      --accent:#63b8ff; --txt:#eef6ff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; font-family: "Segoe UI", Roboto, Arial;
+      display:flex; align-items:center; justify-content:center;
+      background: radial-gradient(600px 400px at 10% 10%, rgba(0,0,0,0.15), transparent),
+                  linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:var(--txt); padding:24px;
+    }
+    .app{
+      width:780px; max-width:calc(100% - 32px);
+      border-radius:18px; overflow:hidden; box-shadow:0 24px 80px rgba(0,0,0,0.6);
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.04));
+      display:flex; flex-direction:column;
+    }
+    .header{
+      padding:20px 26px; text-align:center; font-weight:800; font-size:22px;
+      border-bottom:1px solid rgba(255,255,255,0.03);
+    }
+    .main{
+      display:flex; gap:18px; padding:20px;
+    }
+    .chat{
+      flex:1; background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.008));
+      border-radius:12px; padding:18px; display:flex; flex-direction:column;
+    }
+    .notice{ font-size:13px; color:rgba(238,246,255,0.8); margin-bottom:8px; }
+    .messages{ flex:1; overflow:auto; display:flex; flex-direction:column; gap:14px; padding-right:8px; }
+    .msg{ max-width:80%; padding:12px 14px; border-radius:14px; line-height:1.45; font-size:15px; word-break:break-word; box-shadow:0 6px 18px rgba(0,0,0,0.25); }
+    .msg.bot{ background:var(--bot); color: #e9f3ff; align-self:flex-start; border-top-left-radius:6px; }
+    .msg.user{ background: linear-gradient(90deg,var(--user), #36a9ff); color:#022e3e; align-self:flex-end; border-top-right-radius:6px; }
+    .input-row{ margin-top:12px; display:flex; gap:10px; align-items:center; }
+    .input-row input{ flex:1; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.03); background: rgba(255,255,255,0.02); color:var(--txt); outline:none; font-size:15px; }
+    .input-row button{ padding:11px 16px; border-radius:10px; border:none; background: linear-gradient(90deg,var(--accent), #33a8ff); color:#022e3e; font-weight:700; cursor:pointer; box-shadow:0 10px 20px rgba(51,168,255,0.12); }
+    .side{ width:230px; min-width:180px; display:flex; flex-direction:column; gap:10px; }
+    .tip{ background: rgba(255,255,255,0.02); padding:10px; border-radius:10px; font-size:14px; cursor:pointer; transition:transform .12s; }
+    .tip:hover{ transform: translateY(-4px) }
+    .footer{ display:flex; gap:12px; align-items:center; padding:12px 20px; border-top:1px solid rgba(255,255,255,0.02); }
+    @media(max-width:860px){ .main{ flex-direction:column } .side{ width:100% } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">EduChatbot — educational assistant</div>
+    <div class="main">
+      <div class="chat">
+        <div class="notice">hello !! i am EduChatbot — Education related quiz.</div>
+        <div class="messages" id="messages">
+          <div class="msg bot">नमस्ते! मैं EduChatbot हूँ — शिक्षा संबंधी सवाल पूछिए।</div>
+        </div>
+
+        <div class="input-row">
+          <input id="userInput" placeholder="Type your question..." />
+          <button id="sendBtn">Send</button>
+        </div>
+      </div>
+
+      <div class="side">
+        <div style="font-weight:700">Quick tips</div>
+        <div class="tip" onclick="useTip('How to prepare for JEE?')">How to prepare for JEE?</div>
+        <div class="tip" onclick="useTip('Admission process for IIT after 12th')">Admission process for IIT</div>
+        <div class="tip" onclick="useTip('Syllabus for engineering mathematics')">Engineering maths syllabus</div>
+        <div class="tip" onclick="useTip('Explain Kirchhoff laws in simple words')">Explain Kirchhoff laws</div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div style="font-size:13px">Only education-related queries </div>
+    </div>
+  </div>
+
+<script>
+  const sendBtn = document.getElementById('sendBtn');
+  const userInput = document.getElementById('userInput');
+  const messages = document.getElementById('messages');
+
+  userInput.addEventListener('keydown', (e)=> { if(e.key==='Enter') sendMessage(); });
+  sendBtn.addEventListener('click', sendMessage);
+
+  function appendMessage(text, who='bot'){
+    const d = document.createElement('div');
+    d.className = 'msg ' + (who==='user' ? 'user' : 'bot');
+    // keep long text readable by preserving line breaks
+    d.innerText = text;
+    messages.appendChild(d);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function useTip(t){ userInput.value = t; userInput.focus(); }
+
+  async function sendMessage(){
+    const msg = userInput.value.trim();
+    if(!msg) return;
+    appendMessage(msg, 'user');
+    userInput.value = '';
+    appendMessage('Typing...', 'bot');
+
+    try {
+      const res = await fetch('/chat', {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await res.json();
+
+      // remove last "Typing..." if present
+      const botNodes = document.querySelectorAll('.msg.bot');
+      if(botNodes.length){
+        const lastBot = botNodes[botNodes.length -1];
+        if(lastBot && lastBot.innerText === 'Typing...') lastBot.remove();
+      }
+
+      appendMessage(data.reply || 'No reply received.');
+    } catch (err) {
+      // remove typing
+      const botNodesErr = document.querySelectorAll('.msg.bot');
+      if(botNodesErr.length){
+        const last = botNodesErr[botNodesErr.length -1];
+        if(last && last.innerText === 'Typing...') last.remove();
+      }
+      appendMessage('❌ Error connecting to server. Make sure backend is running.');
+      console.error(err);
+    }
+  }
+</script>
+</body>
+</html>
